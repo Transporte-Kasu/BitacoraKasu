@@ -14,9 +14,9 @@ def _linea_horas(m, fecha):
         ('Carga', m.hora_carga),
     ]
     if not any(h for _etq, h in horas):
-        return '  Horario: CITA PENDIENTE'
-    return '\n'.join(
-        f'  {etiqueta}: {_texto_hora(h, fecha) or "—"}' for etiqueta, h in horas
+        return '⏱ CITA PENDIENTE'
+    return '⏱ ' + ' · '.join(
+        f'{etiqueta} {_texto_hora(h, fecha) or "—"}' for etiqueta, h in horas
     )
 
 
@@ -27,17 +27,17 @@ def _bloque_maniobra(numero, m, fecha):
         if m.unidad_id else ''
     )
     operador_unidad = f'{operador_txt} {unidad_txt}'.strip() if m.operador_id or m.unidad_id else '—'
+    peso = m.peso_toneladas if m.peso_toneladas is not None else '—'
+    terminal = m.terminal_portuaria.etiqueta if m.terminal_portuaria_id else '—'
+    agencia = m.agencia.nombre if m.agencia_id else '—'
 
     lineas = [
-        f'Maniobra Nº {numero}',
-        f'  Contenedor: {m.contenedor}',
-        f'  Terminal: {m.terminal_portuaria.etiqueta if m.terminal_portuaria_id else "—"}',
-        f'  Agencia: {m.agencia.nombre if m.agencia_id else "—"}',
-        f'  Tipo: {_tipo(m) or "—"}   Peso: {m.peso_toneladas if m.peso_toneladas is not None else "—"} t',
-        f'  Operador/Unidad: {operador_unidad}',
-        f'  Carril: {m.carril or "NA"}',
+        f'*Maniobra Nº {numero}*',
+        f'📦 Contenedor {m.contenedor} · Tipo {_tipo(m) or "—"} · {peso} t',
+        f'🏭 {terminal} · 🏢 {agencia}',
+        f'👤 {operador_unidad}',
+        f'🚧 Carril {m.carril or "NA"} · 🔒 Sello {"SÍ" if m.sello_colocado else "NO"}',
         _linea_horas(m, fecha),
-        f'  Sello: {"SÍ" if m.sello_colocado else "NO"}',
     ]
     return '\n'.join(lineas)
 
@@ -54,14 +54,11 @@ def construir_mensajes_whatsapp(fecha):
             continue
         cliente = items[0][1].cliente
         bloques = '\n\n'.join(_bloque_maniobra(numero, m, fecha) for numero, m in items)
-        partes = [
-            f'*Programa de despacho — {_fecha_es(fecha)}*',
-            f'*{etiqueta}* — {len(items)} maniobra(s)',
-            '',
-            bloques,
-            '',
-            '_BitacoraKasu — Modulación_',
-        ]
-        texto = '\n'.join(partes)
+        cuenta = 'maniobra' if len(items) == 1 else 'maniobras'
+        encabezado = (
+            f'*📋 Programa de despacho — {_fecha_es(fecha)}*\n'
+            f'*{etiqueta}* · {len(items)} {cuenta}'
+        )
+        texto = '\n\n'.join([encabezado, bloques, '_BitacoraKasu — Modulación_'])
         mensajes.append((cliente, texto))
     return mensajes

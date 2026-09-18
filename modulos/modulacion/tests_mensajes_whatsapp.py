@@ -57,12 +57,12 @@ class ConstruirMensajesWhatsappTests(TestCase):
 
         self.assertIn('11-sep-26', texto)
         self.assertIn('MAZAL TOV IMPORTACIONES, SA DE CV', texto)
-        self.assertIn('2 maniobra(s)', texto)
+        self.assertIn('2 maniobras', texto)
         self.assertIn('Maniobra Nº 1', texto)
         self.assertIn('Maniobra Nº 2', texto)
-        self.assertIn('Contenedor: CSNU6799471', texto)
-        self.assertIn('Contenedor: CSLU6002657', texto)
-        self.assertIn('Registro:', texto)
+        self.assertIn('Contenedor CSNU6799471', texto)
+        self.assertIn('Contenedor CSLU6002657', texto)
+        self.assertIn('Registro', texto)
         self.assertIn('CITA PENDIENTE', texto)  # el segundo contenedor no tiene horas
 
     def test_sin_clientes_en_la_fecha_devuelve_lista_vacia(self):
@@ -75,8 +75,8 @@ class ConstruirMensajesWhatsappTests(TestCase):
 
         _cliente, texto = construir_mensajes_whatsapp(FECHA)[0]
 
-        self.assertIn('Tipo: 40   Peso:', texto)
-        self.assertNotIn('Tipo: 40HC', texto)
+        self.assertIn('Tipo 40 ·', texto)
+        self.assertNotIn('Tipo 40HC', texto)
 
 
 from django.contrib.auth import get_user_model
