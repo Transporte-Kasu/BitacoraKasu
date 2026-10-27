@@ -33,7 +33,7 @@ def _bloque_maniobra(numero, m, fecha):
 
     lineas = [
         f'*Maniobra Nº {numero}*',
-        f'📦 Contenedor {m.contenedor} · Tipo {_tipo(m) or "—"} · {peso} t',
+        f'📦 Contenedor {m.contenedor} · Tipo {_tipo(m) or "—"} · {peso} kg',
         f'🏭 {terminal} · 🏢 {agencia}',
         f'👤 {operador_unidad}',
         f'🚧 Carril {m.carril or "NA"} · 🔒 Sello {"SÍ" if m.sello_colocado else "NO"}',

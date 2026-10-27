@@ -444,7 +444,7 @@ class GenerarContenedoresPorOperadorTests(TestCase):
             agencia=self.agencia,
             terminal_portuaria=self.terminal,
             tipo_contenedor='40HC',
-            peso_toneladas=Decimal('18.00'),
+            peso_toneladas=Decimal('18000.00'),
             contenedor=contenedor,
             operador=operador,
         )
@@ -550,7 +550,7 @@ class GenerarRetirosPatioTests(TestCase):
             agencia=self.agencia,
             terminal_portuaria=self.terminal,
             tipo_contenedor='40HC',
-            peso_toneladas=Decimal('18.00'),
+            peso_toneladas=Decimal('18000.00'),
             contenedor=contenedor,
             estado=estado,
             operador=operador,

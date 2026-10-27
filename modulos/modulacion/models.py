@@ -156,7 +156,7 @@ class Modulacion(models.Model):
         max_digits=10,
         decimal_places=2,
         validators=[MinValueValidator(Decimal('0'))],
-        verbose_name="Peso (toneladas)",
+        verbose_name="Peso (kg)",
     )
     contenedor = models.CharField(max_length=50, verbose_name="Contenedor")
     cliente = models.ForeignKey(

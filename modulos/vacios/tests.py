@@ -157,7 +157,7 @@ class SignalCreacionTests(TestCase):
             agencia=agencia,
             terminal_portuaria=terminal,
             tipo_contenedor='40HC',
-            peso_toneladas=Decimal('18.00'),
+            peso_toneladas=Decimal('18000.00'),
             contenedor='MSCU1111111',
             bitacora_viaje=b,
         )
@@ -231,7 +231,7 @@ class OperadoresLibresTests(TestCase):
             agencia=Agencia.objects.create(nombre='LOGINCO'),
             terminal_portuaria=TerminalPortuaria.objects.create(nombre='TIMSA'),
             tipo_contenedor='40HC',
-            peso_toneladas=Decimal('18.00'),
+            peso_toneladas=Decimal('18000.00'),
             contenedor='X',
             operador=op,
             estado='EN_PATIO_ESPERANZA',

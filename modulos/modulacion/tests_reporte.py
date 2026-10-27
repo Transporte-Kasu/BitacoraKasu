@@ -29,7 +29,7 @@ def _mod(**kw):
             nombre='L.C. Terminal', defaults={'nombre_corto': 'LCTPC'})[0],
     )
     kw.setdefault('tipo_contenedor', '40HC')
-    kw.setdefault('peso_toneladas', Decimal('9.82'))
+    kw.setdefault('peso_toneladas', Decimal('9820'))
     kw.setdefault('contenedor', 'TLLU7742369')
     kw.setdefault('fecha_modulacion_aduana', FECHA)
     return Modulacion.objects.create(**kw)
@@ -71,7 +71,7 @@ class ConstruirProgramaDespachoTests(TestCase):
         self.assertEqual(datos[1], 'LCTPC')
         self.assertEqual(datos[2], 'LOGINCO')
         self.assertEqual(datos[3], '40')
-        self.assertEqual(datos[4], 9.82)
+        self.assertEqual(datos[4], 9820.0)
         self.assertIn('Jose Alberto Garcia', datos[6])
         self.assertIn('ECO LE08 PLACAS ND0814D', datos[6])
         self.assertEqual(datos[7], 'MOY')
@@ -151,11 +151,11 @@ class ConstruirProgramaDespachoTests(TestCase):
         self.assertEqual(datos[6], '')
 
     def test_peso_es_numero(self):
-        _mod(peso_toneladas=Decimal('10.37'))
+        _mod(peso_toneladas=Decimal('10370'))
         ws = construir_programa_despacho(FECHA).active
         fila = [i for i, r in enumerate(_rows(ws), start=1) if r[5] == 'TLLU7742369'][0]
         c = ws.cell(row=fila, column=5)
-        self.assertEqual(c.value, 10.37)
+        self.assertEqual(c.value, 10370.0)
         self.assertEqual(c.number_format, '0.00')
 
 

@@ -32,7 +32,7 @@ def enviar_contenedor_patio_esperanza(modulacion):
     else:
         tamano_cont = '40'
 
-    peso_kg = int(float(modulacion.peso_toneladas or 0) * 1000)
+    peso_kg = int(float(modulacion.peso_toneladas or 0))
 
     payload = {
         "numero_contenedor": modulacion.contenedor,

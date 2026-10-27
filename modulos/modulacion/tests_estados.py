@@ -20,7 +20,7 @@ def _modulacion(estado='PENDIENTE', **kw):
     return Modulacion.objects.create(
         agencia=Agencia.objects.get_or_create(nombre='LOGINCO')[0],
         terminal_portuaria=TerminalPortuaria.objects.get_or_create(nombre='LCTPC')[0],
-        tipo_contenedor='40HC', peso_toneladas=Decimal('18.5'),
+        tipo_contenedor='40HC', peso_toneladas=Decimal('18500'),
         estado=estado, **kw,
     )
 

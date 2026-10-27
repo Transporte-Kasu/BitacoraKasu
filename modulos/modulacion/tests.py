@@ -32,7 +32,7 @@ def _crear_modulacion(**kwargs):
         'agencia': _crear_agencia(),
         'terminal_portuaria': _crear_terminal(),
         'tipo_contenedor': '40HC',
-        'peso_toneladas': Decimal('18.50'),
+        'peso_toneladas': Decimal('18500.00'),
         'contenedor': 'MSCU1234567',
     }
     datos.update(kwargs)
@@ -377,7 +377,7 @@ class RecibirModulacionApiTests(TestCase):
             'agencia': 'LOGINCO',
             'terminal_portuaria': 'TIMSA',
             'tipo_contenedor': '40HC',
-            'peso_toneladas': '18.50',
+            'peso_toneladas': '18500.00',
             'contenedor': 'mscu1234567',
             'cliente': 'Cliente Demo',
             'num_pedimento': '25 12 3456 1234567',
@@ -572,7 +572,7 @@ class FlujoCompletoApiHastaCompletarDatosTests(TestCase):
             'agencia': 'LOGINCO',
             'terminal_portuaria': 'Terminal Flujo Completo',
             'tipo_contenedor': '40HC',
-            'peso_toneladas': '18.50',
+            'peso_toneladas': '18500.00',
             'contenedor': 'flux1234567',
             'cliente': 'Cliente Demo',
             'num_pedimento': '25 12 3456 1234567',
@@ -720,7 +720,7 @@ class EnviarABitacoraViewTests(TestCase):
         bitacora = self.modulacion.bitacora_viaje
         self.assertEqual(bitacora.modalidad, 'SENCILLO')
         self.assertEqual(bitacora.contenedor, self.modulacion.contenedor)
-        self.assertEqual(bitacora.peso, self.modulacion.peso_toneladas)
+        self.assertEqual(bitacora.peso, (self.modulacion.peso_toneladas / Decimal('1000')).quantize(Decimal('0.01')))
         self.assertEqual(bitacora.tipo_contenedor, '40')
         self.assertEqual(bitacora.cliente, self.cliente)
         self.assertEqual(bitacora.operador, self.operador)

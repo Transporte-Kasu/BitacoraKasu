@@ -1,6 +1,7 @@
 import datetime
 import json
 import os
+from decimal import Decimal
 
 from django.conf import settings
 from django.contrib import messages
@@ -65,7 +66,7 @@ def _crear_bitacora_desde_modulacion(modulacion, datos):
         operador=datos['operador'],
         unidad=datos['unidad'],
         contenedor=modulacion.contenedor,
-        peso=modulacion.peso_toneladas,
+        peso=(modulacion.peso_toneladas / Decimal('1000')).quantize(Decimal('0.01')) if modulacion.peso_toneladas is not None else None,
         tipo_contenedor=_mapear_tipo_contenedor(modulacion.tipo_contenedor),
         fecha_carga=datos['fecha_carga'],
         fecha_salida=datos['fecha_salida'],
