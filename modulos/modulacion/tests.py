@@ -817,24 +817,45 @@ class PatioEsperanzaFlowTests(TestCase):
         self.client.login(username='tester2', password='pass12345')
         self.modulacion = _crear_modulacion()
 
-    def test_enviar_a_patio_esperanza_cambia_estado_y_sella_fecha(self):
-        # El flujo respeta TRANSICIONES_MODULACION: se llega a Patio Esperanza
-        # desde un estado aduanal válido (no directamente desde PENDIENTE).
+    @patch('modulos.modulacion.services_patio.requests.post')
+    def test_enviar_a_patio_esperanza_exitoso(self, mock_post):
+        mock_post.return_value.status_code = 201
+        mock_post.return_value.json.return_value = {'id': 'some-uuid'}
+
         self.modulacion.estado = 'DESADUANAMIENTO_LIBRE'
         self.modulacion.save(update_fields=['estado'])
-        url = reverse('modulacion:enviar_a_patio_esperanza', kwargs={'pk': self.modulacion.pk})
-        self.client.post(url)
-        self.modulacion.refresh_from_db()
-        self.assertEqual(self.modulacion.estado, 'EN_PATIO_ESPERANZA')
-        self.assertIsNotNone(self.modulacion.fecha_patio_esperanza)
 
-        # Reenviar (desde otro camino válido) no re-sella la fecha original.
-        fecha_original = self.modulacion.fecha_patio_esperanza
-        self.modulacion.estado = 'VERIFICACION_EN_TRANSPORTE'
-        self.modulacion.save(update_fields=['estado'])
-        self.client.post(url)
-        self.modulacion.refresh_from_db()
-        self.assertEqual(self.modulacion.fecha_patio_esperanza, fecha_original)
+        with self.settings(PATIO_ESPERANZA_TOKEN='test-token', PATIO_ESPERANZA_DEFAULT_PATIO_ID='123e4567-e89b-12d3-a456-426614174000'):
+            url = reverse('modulacion:enviar_a_patio_esperanza', kwargs={'pk': self.modulacion.pk})
+            response = self.client.post(url)
+            self.assertEqual(response.status_code, 302)
+            self.modulacion.refresh_from_db()
+            self.assertEqual(self.modulacion.estado, 'EN_PATIO_ESPERANZA')
+            self.assertIsNotNone(self.modulacion.fecha_patio_esperanza)
+
+    @patch('modulos.modulacion.services_patio.requests.post')
+    def test_enviar_a_patio_esperanza_cambia_estado_y_sella_fecha(self, mock_post):
+        mock_post.return_value.status_code = 201
+        mock_post.return_value.json.return_value = {'id': 'some-uuid'}
+
+        with self.settings(PATIO_ESPERANZA_TOKEN='test-token', PATIO_ESPERANZA_DEFAULT_PATIO_ID='123e4567-e89b-12d3-a456-426614174000'):
+            # El flujo respeta TRANSICIONES_MODULACION: se llega a Patio Esperanza
+            # desde un estado aduanal válido (no directamente desde PENDIENTE).
+            self.modulacion.estado = 'DESADUANAMIENTO_LIBRE'
+            self.modulacion.save(update_fields=['estado'])
+            url = reverse('modulacion:enviar_a_patio_esperanza', kwargs={'pk': self.modulacion.pk})
+            self.client.post(url)
+            self.modulacion.refresh_from_db()
+            self.assertEqual(self.modulacion.estado, 'EN_PATIO_ESPERANZA')
+            self.assertIsNotNone(self.modulacion.fecha_patio_esperanza)
+
+            # Reenviar (desde otro camino válido) no re-sella la fecha original.
+            fecha_original = self.modulacion.fecha_patio_esperanza
+            self.modulacion.estado = 'VERIFICACION_EN_TRANSPORTE'
+            self.modulacion.save(update_fields=['estado'])
+            self.client.post(url)
+            self.modulacion.refresh_from_db()
+            self.assertEqual(self.modulacion.fecha_patio_esperanza, fecha_original)
 
     def test_retirar_de_patio_modo_kasu_redirige_a_enviar_bitacora(self):
         self.modulacion.estado = 'EN_PATIO_ESPERANZA'

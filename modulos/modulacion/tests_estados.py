@@ -1,8 +1,9 @@
 from decimal import Decimal
 
+from unittest.mock import patch
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from modulos.modulacion.models import (
@@ -111,7 +112,11 @@ class RutasExistentesTests(TestCase):
         self.user = get_user_model().objects.create_user('u', 'u@e.com', 'pw')
         self.client.force_login(self.user)
 
-    def test_enviar_a_patio_desde_estado_valido_deja_historial(self):
+    @patch('modulos.modulacion.services_patio.requests.post')
+    @override_settings(PATIO_ESPERANZA_TOKEN='test', PATIO_ESPERANZA_DEFAULT_PATIO_ID='123e4567-e89b-12d3-a456-426614174000')
+    def test_enviar_a_patio_desde_estado_valido_deja_historial(self, mock_post):
+        mock_post.return_value.status_code = 201
+        mock_post.return_value.json.return_value = {'id': 'some-uuid'}
         m = _modulacion(estado='DESADUANAMIENTO_LIBRE')
         self.client.post(reverse('modulacion:enviar_a_patio_esperanza', args=[m.pk]))
         m.refresh_from_db()
@@ -119,7 +124,9 @@ class RutasExistentesTests(TestCase):
         self.assertTrue(SeguimientoModulacion.objects.filter(
             modulacion=m, estado='EN_PATIO_ESPERANZA').exists())
 
-    def test_enviar_a_patio_desde_estado_invalido_no_hace_nada(self):
+    @patch('modulos.modulacion.services_patio.requests.post')
+    @override_settings(PATIO_ESPERANZA_TOKEN='test', PATIO_ESPERANZA_DEFAULT_PATIO_ID='123e4567-e89b-12d3-a456-426614174000')
+    def test_enviar_a_patio_desde_estado_invalido_no_hace_nada(self, mock_post):
         m = _modulacion(estado='ASIGNADO')
         resp = self.client.post(
             reverse('modulacion:enviar_a_patio_esperanza', args=[m.pk]), follow=True)

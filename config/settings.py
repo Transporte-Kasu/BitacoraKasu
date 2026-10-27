@@ -293,6 +293,13 @@ MODULACION_TERMINAL_LCTPC = env.str(
 )
 MODULACION_LCTPC_POLL_MINUTOS = env.int('MODULACION_LCTPC_POLL_MINUTOS', default=15)
 
+# ---------------------------------------------------------------------------
+# Proyecto Patio Esperanza — Integración de modulación
+# ---------------------------------------------------------------------------
+PATIO_ESPERANZA_URL = env.str('PATIO_ESPERANZA_URL', default='http://localhost:8001')
+PATIO_ESPERANZA_TOKEN = env.str('PATIO_ESPERANZA_TOKEN', default='')
+PATIO_ESPERANZA_DEFAULT_PATIO_ID = env.str('PATIO_ESPERANZA_DEFAULT_PATIO_ID', default='')
+
 # ─── Reportes automáticos ───────────────────────────────────────────────────
 # La configuración de reportes vive en la BD (ConfiguracionReporte).
 # El scheduler revisa reportes pendientes diariamente a las 07:00 MX.

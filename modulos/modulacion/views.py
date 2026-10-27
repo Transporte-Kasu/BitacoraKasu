@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -21,6 +22,8 @@ from django.views.generic import (
 from config.services.twilio_service import enviar_mensaje_despacho
 from modulos.bitacoras.models import BitacoraViaje
 from modulos.operadores.models import Operador
+
+from .services_patio import PatioEsperanzaError, enviar_contenedor_patio_esperanza
 
 from .forms import (
     AgenciaForm,
@@ -350,11 +353,13 @@ class EnviarABitacoraView(LoginRequiredMixin, View):
 def enviar_a_patio_esperanza(request, pk):
     modulacion = get_object_or_404(Modulacion, pk=pk)
     try:
-        modulacion.transicionar('EN_PATIO_ESPERANZA', usuario=request.user)
-    except TransicionInvalida as exc:
+        with transaction.atomic():
+            modulacion.transicionar('EN_PATIO_ESPERANZA', usuario=request.user)
+            enviar_contenedor_patio_esperanza(modulacion)
+    except (PatioEsperanzaError, TransicionInvalida) as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, f'Modulación {modulacion.folio} enviada al Patio Esperanza.')
+        messages.success(request, f'Modulación {modulacion.folio} enviada exitosamente al Patio Esperanza.')
     return redirect(reverse('modulacion:detail', kwargs={'pk': modulacion.pk}))
 
 
