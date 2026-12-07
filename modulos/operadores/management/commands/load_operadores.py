@@ -91,6 +91,7 @@ class Command(BaseCommand):
                                 'telefono': row.get('telefono', '').strip() or '',
                                 'email': row.get('email', '').strip() or None,
                                 'activo': row.get('activo', 'TRUE').strip().upper() == 'TRUE',
+                                'gafete_unico': row.get('gafete_unico', row.get('GAF_CRUCE', '')).strip() or '',
                             }
 
                             # Verificar si el operador ya existe

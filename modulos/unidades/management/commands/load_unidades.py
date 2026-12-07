@@ -132,6 +132,7 @@ class Command(BaseCommand):
                                     'rendimiento_esperado': rendimiento_esperado,
                                     'kilometraje_actual': kilometraje_actual,
                                     'activa': True,
+                                    'tag_cruce': cleaned_row.get('tag_cruce', cleaned_row.get('TAG_CRUCE', '')).strip() or '',
                                 }
                             )
 

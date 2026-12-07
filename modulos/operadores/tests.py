@@ -2,6 +2,7 @@ from django.test import TestCase
 from django.db import IntegrityError
 from modulos.operadores.models import Operador
 from modulos.operadores.forms import OperadorForm
+from modulos.unidades.models import Unidad
 
 
 class OperadorGafeteUnicoTests(TestCase):
@@ -117,3 +118,92 @@ class OperadorFormTests(TestCase):
         widget = form.fields['gafete_unico'].widget
         self.assertEqual(widget.attrs.get('maxlength'), '24')
         self.assertIn('GAF_CRUCE', widget.attrs.get('placeholder', ''))
+
+
+class LoadOperadoresCommandTests(TestCase):
+    def test_load_operadores_with_gaf_cruce(self):
+        import tempfile
+        from django.core.management import call_command
+        from io import StringIO
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8') as f:
+            f.write("nombre,tipo,licencia,telefono,email,activo,GAF_CRUCE\n")
+            f.write("Operador Test 1,LOCAL,LIC123,5551234567,test@example.com,TRUE,GAF-TEST-1\n")
+            temp_path = f.name
+        try:
+            out = StringIO()
+            call_command('load_operadores', temp_path, stdout=out)
+            op = Operador.objects.get(nombre='Operador Test 1')
+            self.assertEqual(op.gafete_unico, 'GAF-TEST-1')
+        finally:
+            import os
+            os.unlink(temp_path)
+
+
+class ImportarCruceCasaCommandTests(TestCase):
+    def test_importar_cruce_casa_command(self):
+        import tempfile
+        from django.core.management import call_command
+        from io import StringIO
+        from decimal import Decimal
+        op = Operador.objects.create(nombre='Juan Perez', tipo='LOCAL')
+        u = Unidad.objects.create(
+            numero_economico='ECO-999',
+            placa='PL-999',
+            tipo='LOCAL',
+            año=2021,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00')
+        )
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8') as f:
+            f.write("numero_economico,TAG_CRUCE,nombre,GAF_CRUCE\n")
+            f.write("ECO-999,TAG-NEW-1,, \n")
+            f.write(",,Juan Perez,GAF-NEW-2\n")
+            temp_path = f.name
+        try:
+            out = StringIO()
+            call_command('importar_cruce_casa', temp_path, stdout=out)
+            u.refresh_from_db()
+            op.refresh_from_db()
+            self.assertEqual(u.tag_cruce, 'TAG-NEW-1')
+            self.assertEqual(op.gafete_unico, 'GAF-NEW-2')
+        finally:
+            import os
+            os.unlink(temp_path)
+
+    def test_importar_cruce_casa_duplicate_and_not_found(self):
+        import tempfile
+        from django.core.management import call_command
+        from io import StringIO
+        from decimal import Decimal
+        Unidad.objects.create(
+            numero_economico='ECO-1',
+            placa='PL-1',
+            tipo='LOCAL',
+            año=2020,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00'),
+            tag_cruce='TAG-EXIST'
+        )
+        Unidad.objects.create(
+            numero_economico='ECO-2',
+            placa='PL-2',
+            tipo='LOCAL',
+            año=2020,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00')
+        )
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8') as f:
+            f.write("numero_economico,TAG_CRUCE\n")
+            f.write("ECO-NOTFOUND,TAG-X\n")
+            f.write("ECO-2,TAG-EXIST\n")
+            temp_path = f.name
+        try:
+            out = StringIO()
+            call_command('importar_cruce_casa', temp_path, stdout=out)
+            output = out.getvalue()
+            self.assertIn('no encontrada', output)
+            self.assertIn('ya está asignado', output)
+        finally:
+            import os
+            os.unlink(temp_path)
+
