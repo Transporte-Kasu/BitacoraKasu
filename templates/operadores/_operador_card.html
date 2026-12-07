@@ -62,6 +62,10 @@
       </svg>
     </span>
 
+    {% if operador.activo and not operador.gafete_unico %}
+    <span class="inline-flex items-center px-1 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 rounded" title="Sin gafete único registrado">Sin gafete</span>
+    {% endif %}
+
   </span>
 
   <!-- TOOLTIP (informativo, sin links anidados) -->

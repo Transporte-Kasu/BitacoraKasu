@@ -179,8 +179,8 @@ textarea.form-control {
                         {% endif %}
                     </div>
 
-                    <!-- Tipo + Licencia en 2 columnas -->
-                    <div class="grid grid-cols-2 gap-4">
+                    <!-- Tipo + Licencia + Gafete Único en 3 columnas -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <label for="id_tipo" class="block text-sm font-medium text-slate-700 mb-1.5">
                                 Tipo de operador <span class="text-red-500" aria-hidden="true">*</span>
@@ -197,6 +197,15 @@ textarea.form-control {
                             {{ form.licencia }}
                             {% if form.licencia.errors %}
                             <p class="mt-1 text-xs text-red-600" role="alert">{{ form.licencia.errors.0 }}</p>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <label for="id_gafete_unico" class="block text-sm font-medium text-slate-700 mb-1.5">
+                                Gafete único (GAF_CRUCE)
+                            </label>
+                            {{ form.gafete_unico }}
+                            {% if form.gafete_unico.errors %}
+                            <p class="mt-1 text-xs text-red-600" role="alert">{{ form.gafete_unico.errors.0 }}</p>
                             {% endif %}
                         </div>
                     </div>

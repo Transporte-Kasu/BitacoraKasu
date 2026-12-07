@@ -115,6 +115,10 @@
     </span>
     {% endif %}
 
+    {% if unidad.activa and not unidad.tag_cruce %}
+    <span class="inline-flex items-center px-1 py-0.5 text-[9px] font-bold bg-amber-100 text-amber-800 rounded" title="Sin TAG de cruce registrado">Sin TAG</span>
+    {% endif %}
+
   </span>
 
   <!-- TOOLTIP (informativo, sin links anidados) -->

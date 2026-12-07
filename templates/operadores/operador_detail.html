@@ -134,6 +134,18 @@
             </div>
             {% endif %}
 
+            {% if operador.gafete_unico %}
+            <div class="flex border-b border-gray-200 pb-3">
+                <span class="text-gray-600 font-medium w-40">Gafete Único:</span>
+                <span class="text-gray-900 font-mono">{{ operador.gafete_unico }}</span>
+            </div>
+            {% else %}
+            <div class="flex border-b border-gray-200 pb-3">
+                <span class="text-gray-600 font-medium w-40">Gafete Único:</span>
+                <span class="text-gray-400 italic">Sin capturar</span>
+            </div>
+            {% endif %}
+
             <div class="flex border-b border-gray-200 pb-3">
                 <span class="text-gray-600 font-medium w-40">Fecha de Ingreso:</span>
                 <span class="text-gray-900">{{ operador.fecha_ingreso|date:"d/m/Y" }}</span>

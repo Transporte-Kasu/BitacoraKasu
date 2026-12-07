@@ -7,18 +7,18 @@ from .models import Operador
 class OperadorAdmin(admin.ModelAdmin):
     list_display = [
         'nombre', 'tipo_badge', 'unidad_asignada', 'telefono',
-        'activo_badge', 'viajes_completados_display', 'fecha_ingreso'
+        'gafete_unico_display', 'activo_badge', 'viajes_completados_display', 'fecha_ingreso'
     ]
     list_filter = ['tipo', 'activo', 'fecha_ingreso']
-    search_fields = ['nombre', 'licencia', 'telefono', 'email']
+    search_fields = ['nombre', 'licencia', 'telefono', 'email', 'gafete_unico']
     readonly_fields = ['fecha_ingreso', 'created_at', 'updated_at']
-    
+
     fieldsets = (
         ('Información Personal', {
             'fields': ('nombre', 'tipo', 'telefono', 'email')
         }),
         ('Documentación', {
-            'fields': ('licencia',)
+            'fields': ('licencia', 'gafete_unico')
         }),
         ('Asignación', {
             'fields': ('unidad_asignada',)
@@ -73,6 +73,19 @@ class OperadorAdmin(admin.ModelAdmin):
             count
         )
     viajes_completados_display.short_description = 'Viajes'
+
+    def gafete_unico_display(self, obj):
+        """Muestra el gafete único o indicador de sin gafete"""
+        if obj.gafete_unico:
+            return format_html(
+                '<span style="background: #dbeafe; color: #1d4ed8; padding: 2px 8px; '
+                'border-radius: 4px; font-weight: bold; font-family: monospace;">{}</span>',
+                obj.gafete_unico
+            )
+        return format_html(
+            '<span style="color: #9ca3af; font-style: italic;">Sin gafete</span>'
+        )
+    gafete_unico_display.short_description = 'Gafete Único'
     
     actions = ['activar_operadores', 'desactivar_operadores']
     

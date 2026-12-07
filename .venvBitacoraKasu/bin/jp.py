@@ -1,4 +1,4 @@
-#!/home/tony/Developer/BitacoraKasu/.venvBitacoraKasu/bin/python3
+#!/home/tony/Developer/BitacoraKasu/.venvBitacoraKasu/bin/python
 
 import sys
 import json

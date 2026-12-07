@@ -498,7 +498,12 @@
                   {{ op.nombre|first|upper }}
                 </div>
                 <div>
-                  <p class="text-sm font-semibold text-gray-900">{{ op.nombre }}</p>
+                  <p class="text-sm font-semibold text-gray-900">
+                    {{ op.nombre }}
+                    {% if op.activo and not op.gafete_unico %}
+                    <span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-800 rounded">Sin gafete</span>
+                    {% endif %}
+                  </p>
                   {% if op.no_empleado %}<p class="text-xs text-gray-400">Emp. {{ op.no_empleado }}</p>{% endif %}
                 </div>
               </div>

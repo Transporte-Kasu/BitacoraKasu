@@ -26,6 +26,7 @@ class OperadorListView(LoginRequiredMixin, ListView):
         if search:
             queryset = queryset.filter(
                 Q(nombre__icontains=search) |
+                Q(gafete_unico__icontains=search) |
                 Q(licencia__icontains=search) |
                 Q(telefono__icontains=search)
             )

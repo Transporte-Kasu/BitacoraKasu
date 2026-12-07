@@ -20,20 +20,20 @@ from .services import calcular_reporte_utilidad
 class UnidadAdmin(admin.ModelAdmin):
     change_list_template = 'admin/unidades/unidad/change_list.html'
     list_display = [
-        'numero_economico', 'placa', 'tipo_badge', 'marca', 'modelo', 'año',
+        'numero_economico', 'tag_cruce_display', 'placa', 'tipo_badge', 'marca', 'modelo', 'año',
         'kilometraje_actual', 'activa_badge', 'mantenimiento_status',
         'viajes_completados_display'
     ]
     list_filter = ['tipo', 'activa', 'marca', 'año']
-    search_fields = ['numero_economico', 'placa', 'marca', 'modelo']
+    search_fields = ['numero_economico', 'placa', 'marca', 'modelo', 'tag_cruce']
     readonly_fields = [
         'fecha_alta', 'created_at', 'updated_at',
         'rendimiento_promedio_real_display', 'eficiencia_combustible_display'
     ]
-    
+
     fieldsets = (
         ('Identificación', {
-            'fields': ('numero_economico', 'placa', 'tipo')
+            'fields': ('numero_economico', 'tag_cruce', 'placa', 'tipo')
         }),
         ('Especificaciones Técnicas', {
             'fields': ('marca', 'modelo', 'año', 'capacidad_combustible', 'rendimiento_esperado')
@@ -125,6 +125,19 @@ class UnidadAdmin(admin.ModelAdmin):
             count
         )
     viajes_completados_display.short_description = 'Viajes'
+
+    def tag_cruce_display(self, obj):
+        """Muestra el TAG de cruce o indicador sin TAG"""
+        if obj.tag_cruce:
+            return format_html(
+                '<span style="background: #fef3c7; color: #92400e; padding: 2px 8px; '
+                'border-radius: 4px; font-weight: bold; font-family: monospace;">{}</span>',
+                obj.tag_cruce
+            )
+        return format_html(
+            '<span style="color: #9ca3af; font-style: italic;">Sin TAG</span>'
+        )
+    tag_cruce_display.short_description = 'TAG de Cruce'
     
     def rendimiento_promedio_real_display(self, obj):
         """Muestra el rendimiento promedio real"""

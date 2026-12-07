@@ -83,6 +83,16 @@
                 <dd class="text-lg font-semibold text-gray-900">{{ unidad.numero_economico }}</dd>
             </div>
             <div>
+                <dt class="text-sm font-medium text-gray-500">TAG de Cruce</dt>
+                <dd class="text-lg">
+                    {% if unidad.tag_cruce %}
+                        <span class="font-mono font-semibold text-gray-900">{{ unidad.tag_cruce }}</span>
+                    {% else %}
+                        <span class="text-gray-400 italic">Sin capturar</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div>
                 <dt class="text-sm font-medium text-gray-500">Placa</dt>
                 <dd class="text-lg font-semibold text-gray-900">{{ unidad.placa }}</dd>
             </div>

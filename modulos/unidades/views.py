@@ -43,6 +43,7 @@ class UnidadListView(LoginRequiredMixin, ListView):
         if search:
             queryset = queryset.filter(
                 Q(numero_economico__icontains=search) |
+                Q(tag_cruce__icontains=search) |
                 Q(placa__icontains=search) |
                 Q(marca__icontains=search) |
                 Q(modelo__icontains=search)
