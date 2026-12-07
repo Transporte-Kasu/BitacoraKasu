@@ -1,3 +1,4 @@
+import re
 from django.db import models
 from django.core.validators import MinValueValidator
 from django.utils import timezone
@@ -52,6 +53,15 @@ class Operador(models.Model):
         verbose_name="Correo electrónico"
     )
     
+    # Identificación de cruce
+    gafete_unico = models.CharField(
+        max_length=24,
+        blank=True,
+        default='',
+        verbose_name="Gafete Único (GAF_CRUCE)",
+        help_text="Tal como está registrado en CASA"
+    )
+
     # Estado y fechas
     activo = models.BooleanField(
         default=True,
@@ -66,7 +76,7 @@ class Operador(models.Model):
         blank=True,
         verbose_name="Fecha de baja"
     )
-    
+
     # Metadatos
     notas = models.TextField(
         blank=True,
@@ -74,7 +84,7 @@ class Operador(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         verbose_name = "Operador"
         verbose_name_plural = "Operadores"
@@ -83,9 +93,26 @@ class Operador(models.Model):
             models.Index(fields=['tipo', 'activo']),
             models.Index(fields=['nombre']),
         ]
-    
+        constraints = [
+            models.UniqueConstraint(
+                fields=['gafete_unico'],
+                condition=~models.Q(gafete_unico=''),
+                name='unique_gafete_unico'
+            )
+        ]
+
     def __str__(self):
         return f"{self.nombre} ({self.get_tipo_display()})"
+
+    def save(self, *args, **kwargs):
+        if self.gafete_unico:
+            val = self.gafete_unico.strip().upper()
+            val = re.sub(r'\s+', '', val)
+            val = re.sub(r'[^A-Z0-9\-]', '', val)
+            self.gafete_unico = val
+        else:
+            self.gafete_unico = ''
+        super().save(*args, **kwargs)
     
     def horas_trabajadas_periodo(self, fecha_inicio, fecha_fin):
         """Calcula horas trabajadas en un período"""

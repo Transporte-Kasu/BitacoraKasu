@@ -1,3 +1,4 @@
+import re
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
@@ -108,6 +109,15 @@ class Unidad(models.Model):
         help_text="Si está activo, esta unidad local requerirá el proceso completo de 6 pasos al cargar combustible"
     )
 
+    # Identificación de cruce
+    tag_cruce = models.CharField(
+        max_length=24,
+        blank=True,
+        default='',
+        verbose_name="TAG de cruce (TAG_CRUCE)",
+        help_text="Tal como está registrado en CASA"
+    )
+
     # Metadatos
     notas = models.TextField(
         blank=True,
@@ -115,7 +125,7 @@ class Unidad(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         verbose_name = "Unidad"
         verbose_name_plural = "Unidades"
@@ -124,10 +134,27 @@ class Unidad(models.Model):
             models.Index(fields=['tipo', 'activa']),
             models.Index(fields=['numero_economico']),
         ]
-    
+        constraints = [
+            models.UniqueConstraint(
+                fields=['tag_cruce'],
+                condition=~models.Q(tag_cruce=''),
+                name='unique_tag_cruce'
+            )
+        ]
+
     def __str__(self):
         return f"Unidad {self.numero_economico} - {self.placa}"
-    
+
+    def save(self, *args, **kwargs):
+        if self.tag_cruce:
+            val = self.tag_cruce.strip().upper()
+            val = re.sub(r'\s+', '', val)
+            val = re.sub(r'[^A-Z0-9\-]', '', val)
+            self.tag_cruce = val
+        else:
+            self.tag_cruce = ''
+        super().save(*args, **kwargs)
+
     def rendimiento_promedio_real(self):
         """Calcula el rendimiento promedio real basado en bitácoras"""
         viajes = self.bitacoras.filter(

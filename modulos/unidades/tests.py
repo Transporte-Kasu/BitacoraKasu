@@ -2,6 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.contrib.auth.models import User
+from django.db import IntegrityError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -16,6 +17,62 @@ from modulos.taller.models import OrdenTrabajo, PiezaRequerida
 
 from .services import calcular_reporte_utilidad
 from .models import Unidad
+
+
+class UnidadTagCruceTests(TestCase):
+    def test_tag_cruce_normalization(self):
+        u = Unidad.objects.create(
+            numero_economico='ECO-TAG',
+            placa='TAG-001',
+            tipo='LOCAL',
+            año=2022,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00'),
+            tag_cruce='  tag-cruce 123!  '
+        )
+        self.assertEqual(u.tag_cruce, 'TAG-CRUCE123')
+
+    def test_tag_cruce_unique_constraint(self):
+        Unidad.objects.create(
+            numero_economico='ECO-001',
+            placa='ABC-123',
+            tipo='LOCAL',
+            año=2020,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00'),
+            tag_cruce='TAG-001'
+        )
+        with self.assertRaises(IntegrityError):
+            Unidad.objects.create(
+                numero_economico='ECO-002',
+                placa='XYZ-999',
+                tipo='LOCAL',
+                año=2021,
+                capacidad_combustible=Decimal('200.00'),
+                rendimiento_esperado=Decimal('3.00'),
+                tag_cruce='TAG-001'
+            )
+
+    def test_tag_cruce_empty_allows_multiple(self):
+        Unidad.objects.create(
+            numero_economico='ECO-001',
+            placa='ABC-123',
+            tipo='LOCAL',
+            año=2020,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00'),
+            tag_cruce=''
+        )
+        u2 = Unidad.objects.create(
+            numero_economico='ECO-002',
+            placa='XYZ-999',
+            tipo='LOCAL',
+            año=2021,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00'),
+            tag_cruce=''
+        )
+        self.assertEqual(u2.tag_cruce, '')
 
 
 def _aware(y, m, d, h=8):
