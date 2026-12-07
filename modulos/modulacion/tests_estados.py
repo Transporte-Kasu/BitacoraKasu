@@ -106,6 +106,30 @@ class AutoAsignadoTests(TestCase):
         self.assertEqual(m.estado, 'INGRESADO')
         self.assertEqual(SeguimientoModulacion.objects.filter(modulacion=m).count(), 0)
 
+    def test_asignar_sin_gafete_ni_tag_emite_advertencia(self):
+        m = _modulacion(estado='PENDIENTE')
+        resp = self.client.post(
+            reverse('modulacion:asignar', args=[m.pk]),
+            {'unidad': self.unidad.pk, 'operador': self.operador.pk},
+            follow=True
+        )
+        mensajes = [str(msg) for msg in resp.context['messages']]
+        self.assertTrue(any("sin Gafete Único" in msg or "sin TAG" in msg for msg in mensajes))
+
+    def test_asignar_con_gafete_y_tag_no_emite_advertencia(self):
+        self.operador.gafete_unico = 'GAF-999'
+        self.operador.save()
+        self.unidad.tag_cruce = 'TAG-999'
+        self.unidad.save()
+        m = _modulacion(estado='PENDIENTE')
+        resp = self.client.post(
+            reverse('modulacion:asignar', args=[m.pk]),
+            {'unidad': self.unidad.pk, 'operador': self.operador.pk},
+            follow=True
+        )
+        mensajes = [str(msg) for msg in resp.context['messages']]
+        self.assertFalse(any("sin Gafete Único" in msg or "sin TAG" in msg for msg in mensajes))
+
 
 class RutasExistentesTests(TestCase):
     def setUp(self):
