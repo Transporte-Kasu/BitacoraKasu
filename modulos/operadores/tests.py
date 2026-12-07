@@ -3,6 +3,7 @@ from django.db import IntegrityError
 from modulos.operadores.models import Operador
 from modulos.operadores.forms import OperadorForm
 from modulos.unidades.models import Unidad
+from modulos.unidades.models import Unidad
 
 
 class OperadorGafeteUnicoTests(TestCase):

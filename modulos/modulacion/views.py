@@ -237,6 +237,18 @@ class AsignarUnidadOperadorView(LoginRequiredMixin, UpdateView):
         if (modulacion.estado == 'PENDIENTE'
                 and modulacion.unidad_id and modulacion.operador_id):
             modulacion.transicionar('ASIGNADO', usuario=self.request.user)
+
+        if modulacion.operador or modulacion.unidad:
+            falta_gafete = modulacion.operador and not modulacion.operador.gafete_unico
+            falta_tag = modulacion.unidad and not modulacion.unidad.tag_cruce
+            if falta_gafete or falta_tag:
+                op_nombre = modulacion.operador.nombre if modulacion.operador else "N/A"
+                eco = modulacion.unidad.numero_economico if modulacion.unidad else "N/A"
+                messages.warning(
+                    self.request,
+                    f"Advertencia: Operador ({op_nombre}) sin Gafete Único o Unidad ({eco}) sin TAG de cruce registrado."
+                )
+
         messages.success(self.request, f'Unidad y operador asignados a {modulacion.folio}.')
         return redirect(reverse('modulacion:detail', kwargs={'pk': modulacion.pk}))
 

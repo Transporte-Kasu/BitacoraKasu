@@ -190,6 +190,26 @@ class UnidadFormTests(TestCase):
         self.assertIn('TAG de cruce', widget.attrs.get('placeholder', ''))
 
 
+class LoadUnidadesCommandTests(TestCase):
+    def test_load_unidades_with_tag_cruce(self):
+        import tempfile
+        from django.core.management import call_command
+        from io import StringIO
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8') as f:
+            f.write("numero_economico,placa,tipo,año,capacidad_combustible,rendimiento_esperado,kilometraje_actual,TAG_CRUCE\n")
+            f.write("ECO-L1,PL-L1,LOCAL,2022,200.00,3.00,1000,TAG-LOAD-1\n")
+            temp_path = f.name
+        try:
+            out = StringIO()
+            call_command('load_unidades', temp_path, stdout=out)
+            u = Unidad.objects.get(numero_economico='ECO-L1')
+            self.assertEqual(u.tag_cruce, 'TAG-LOAD-1')
+        finally:
+            import os
+            os.unlink(temp_path)
+
+
+
 def _aware(y, m, d, h=8):
     return timezone.make_aware(datetime(y, m, d, h))
 
