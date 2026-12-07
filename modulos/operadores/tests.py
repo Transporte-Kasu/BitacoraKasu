@@ -1,8 +1,9 @@
 from django.test import TestCase
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from django.forms import modelform_factory
 from modulos.operadores.models import Operador
 from modulos.operadores.forms import OperadorForm
-from modulos.unidades.models import Unidad
 from modulos.unidades.models import Unidad
 
 
@@ -11,9 +12,16 @@ class OperadorGafeteUnicoTests(TestCase):
         op = Operador.objects.create(
             nombre='Juan Test',
             tipo='LOCAL',
-            gafete_unico='  gafete-123  abc!  '
+            gafete_unico='  gafete-123  abc  '
         )
         self.assertEqual(op.gafete_unico, 'GAFETE-123ABC')
+
+    def test_save_no_borra_caracteres_invalidos(self):
+        # save() solo normaliza; los caracteres inválidos los rechaza full_clean
+        op = Operador(nombre='Juan Test', tipo='LOCAL', gafete_unico='ab_12')
+        with self.assertRaises(ValidationError) as ctx:
+            op.full_clean()
+        self.assertIn('gafete_unico', ctx.exception.message_dict)
 
     def test_gafete_unico_unique_constraint(self):
         Operador.objects.create(
@@ -54,7 +62,7 @@ class OperadorFormTests(TestCase):
             'gafete_unico': '  gafete-123  abc  ',
         })
         self.assertTrue(form.is_valid())
-        self.assertEqual(form.cleaned_data['gafete_unico'], 'GAFETE-123ABC')
+        self.assertEqual(form.save().gafete_unico, 'GAFETE-123ABC')
 
     def test_clean_gafete_unico_invalid_chars(self):
         """Test that invalid characters raise ValidationError"""
@@ -208,3 +216,89 @@ class ImportarCruceCasaCommandTests(TestCase):
             import os
             os.unlink(temp_path)
 
+
+
+class OperadorAdminFormTests(TestCase):
+    """El admin usa un ModelForm sin clean_gafete_unico: todo lo valida el modelo."""
+
+    def _form(self, gafete):
+        Form = modelform_factory(Operador, fields=['nombre', 'tipo', 'activo', 'gafete_unico'])
+        return Form(data={'nombre': 'Juan 2', 'tipo': 'LOCAL', 'activo': True, 'gafete_unico': gafete})
+
+    def test_duplicado_sin_normalizar_da_error_y_no_500(self):
+        Operador.objects.create(nombre='Juan 1', tipo='LOCAL', gafete_unico='GAF001')
+        form = self._form('gaf 001')
+        self.assertFalse(form.is_valid())
+        self.assertIn('ya está asignado a Juan 1', str(form.errors['gafete_unico']))
+
+    def test_caracteres_invalidos_se_rechazan(self):
+        form = self._form('ab_12')
+        self.assertFalse(form.is_valid())
+        self.assertIn('letras, números y guiones', str(form.errors['gafete_unico']))
+
+
+def _csv(contenido):
+    import tempfile
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8') as f:
+        f.write(contenido)
+        return f.name
+
+
+class CargasNoBorranCruceTests(TestCase):
+    def test_load_operadores_update_sin_columna_conserva_gafete(self):
+        import os
+        from io import StringIO
+        from django.core.management import call_command
+        Operador.objects.create(nombre='Juan Perez', tipo='LOCAL', gafete_unico='GAF-1')
+        path = _csv("nombre,tipo,licencia,telefono,email,activo\nJuan Perez,LOCAL,LIC9,5551234567,,TRUE\n")
+        try:
+            call_command('load_operadores', path, update=True, stdout=StringIO())
+        finally:
+            os.unlink(path)
+        op = Operador.objects.get(nombre='Juan Perez')
+        self.assertEqual(op.licencia, 'LIC9')
+        self.assertEqual(op.gafete_unico, 'GAF-1')
+
+    def test_load_operadores_fila_con_error_no_descarta_las_demas(self):
+        import os
+        from io import StringIO
+        from django.core.management import call_command
+        Operador.objects.create(nombre='Existente', tipo='LOCAL', gafete_unico='GAF-1')
+        path = _csv(
+            "nombre,tipo,activo,GAF_CRUCE\n"
+            "Duplicado,LOCAL,TRUE,GAF-1\n"
+            "Nuevo,LOCAL,TRUE,GAF-2\n"
+        )
+        try:
+            out = StringIO()
+            call_command('load_operadores', path, stdout=out)
+        finally:
+            os.unlink(path)
+        self.assertFalse(Operador.objects.filter(nombre='Duplicado').exists())
+        self.assertEqual(Operador.objects.get(nombre='Nuevo').gafete_unico, 'GAF-2')
+
+    def test_importar_cruce_casa_celda_vacia_conserva_valor(self):
+        import os
+        from io import StringIO
+        from django.core.management import call_command
+        Operador.objects.create(nombre='Juan Perez', tipo='LOCAL', gafete_unico='GAF-1')
+        path = _csv("nombre,GAF_CRUCE\nJuan Perez,\n")
+        try:
+            call_command('importar_cruce_casa', path, stdout=StringIO())
+        finally:
+            os.unlink(path)
+        self.assertEqual(Operador.objects.get(nombre='Juan Perez').gafete_unico, 'GAF-1')
+
+    def test_importar_cruce_casa_rechaza_invalidos_sin_recortarlos(self):
+        import os
+        from io import StringIO
+        from django.core.management import call_command
+        Operador.objects.create(nombre='Juan Perez', tipo='LOCAL')
+        path = _csv("nombre,GAF_CRUCE\nJuan Perez,AB_12\n")
+        try:
+            out = StringIO()
+            call_command('importar_cruce_casa', path, stdout=out)
+        finally:
+            os.unlink(path)
+        self.assertEqual(Operador.objects.get(nombre='Juan Perez').gafete_unico, '')
+        self.assertIn('Valor inválido', out.getvalue())

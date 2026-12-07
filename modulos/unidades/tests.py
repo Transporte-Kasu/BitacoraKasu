@@ -29,7 +29,7 @@ class UnidadTagCruceTests(TestCase):
             año=2022,
             capacidad_combustible=Decimal('200.00'),
             rendimiento_esperado=Decimal('3.00'),
-            tag_cruce='  tag-cruce 123!  '
+            tag_cruce='  tag-cruce 123  '
         )
         self.assertEqual(u.tag_cruce, 'TAG-CRUCE123')
 
@@ -93,7 +93,7 @@ class UnidadFormTests(TestCase):
             'tag_cruce': '  tag-123  abc  ',
         })
         self.assertTrue(form.is_valid())
-        self.assertEqual(form.cleaned_data['tag_cruce'], 'TAG-123ABC')
+        self.assertEqual(form.save().tag_cruce, 'TAG-123ABC')
 
     def test_clean_tag_cruce_invalid_chars(self):
         """Test that invalid characters raise ValidationError"""
@@ -208,6 +208,48 @@ class LoadUnidadesCommandTests(TestCase):
             import os
             os.unlink(temp_path)
 
+
+
+class UnidadTagCruceRobustezTests(TestCase):
+    def _unidad(self, eco, tag=''):
+        return Unidad.objects.create(
+            numero_economico=eco, placa=f'PL-{eco}', tipo='LOCAL', año=2020,
+            capacidad_combustible=Decimal('200.00'), rendimiento_esperado=Decimal('3.00'),
+            tag_cruce=tag,
+        )
+
+    def test_admin_duplicado_sin_normalizar_da_error_y_no_500(self):
+        from django.forms import modelform_factory
+        self._unidad('ECO-1', 'TAG001')
+        Form = modelform_factory(Unidad, fields=[
+            'numero_economico', 'placa', 'tipo', 'año', 'capacidad_combustible',
+            'rendimiento_esperado', 'kilometraje_actual', 'activa', 'tag_cruce',
+        ])
+        form = Form(data={
+            'numero_economico': 'ECO-2', 'placa': 'PL-2', 'tipo': 'LOCAL', 'año': 2020,
+            'capacidad_combustible': '200.00', 'rendimiento_esperado': '3.00',
+            'kilometraje_actual': 0, 'activa': True, 'tag_cruce': 'tag 001',
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('ya está asignado a la unidad ECO-1', str(form.errors['tag_cruce']))
+
+    def test_load_unidades_sin_columna_conserva_tag(self):
+        import os
+        import tempfile
+        from io import StringIO
+        from django.core.management import call_command
+        self._unidad('ECO-L1', 'TAG-1')
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8') as f:
+            f.write("numero_economico,placa,tipo,año,capacidad_combustible,rendimiento_esperado,kilometraje_actual\n")
+            f.write("ECO-L1,PL-NUEVA,LOCAL,2022,200.00,3.00,1000\n")
+            path = f.name
+        try:
+            call_command('load_unidades', path, stdout=StringIO())
+        finally:
+            os.unlink(path)
+        u = Unidad.objects.get(numero_economico='ECO-L1')
+        self.assertEqual(u.placa, 'PL-NUEVA')
+        self.assertEqual(u.tag_cruce, 'TAG-1')
 
 
 def _aware(y, m, d, h=8):

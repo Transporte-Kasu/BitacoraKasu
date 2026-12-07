@@ -1,7 +1,8 @@
-import re
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
+from .fields import CodigoCruceField
 from decimal import Decimal
 
 
@@ -110,7 +111,7 @@ class Unidad(models.Model):
     )
 
     # Identificación de cruce
-    tag_cruce = models.CharField(
+    tag_cruce = CodigoCruceField(
         max_length=24,
         blank=True,
         default='',
@@ -145,15 +146,12 @@ class Unidad(models.Model):
     def __str__(self):
         return f"Unidad {self.numero_economico} - {self.placa}"
 
-    def save(self, *args, **kwargs):
+    def clean(self):
+        super().clean()
         if self.tag_cruce:
-            val = self.tag_cruce.strip().upper()
-            val = re.sub(r'\s+', '', val)
-            val = re.sub(r'[^A-Z0-9\-]', '', val)
-            self.tag_cruce = val
-        else:
-            self.tag_cruce = ''
-        super().save(*args, **kwargs)
+            otro = Unidad.objects.filter(tag_cruce=self.tag_cruce).exclude(pk=self.pk).first()
+            if otro:
+                raise ValidationError({'tag_cruce': f'Este TAG ya está asignado a la unidad {otro.numero_economico}'})
 
     def rendimiento_promedio_real(self):
         """Calcula el rendimiento promedio real basado en bitácoras"""

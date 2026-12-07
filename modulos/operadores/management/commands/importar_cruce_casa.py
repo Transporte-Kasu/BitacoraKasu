@@ -5,9 +5,10 @@ Ubicación: modulos/operadores/management/commands/importar_cruce_casa.py
 
 import csv
 import os
-import re
 from django.core.management.base import BaseCommand, CommandError
+from django.core.exceptions import ValidationError
 from django.db import transaction
+from modulos.unidades.fields import codigo_cruce_valido
 from modulos.unidades.models import Unidad
 from modulos.operadores.models import Operador
 
@@ -21,14 +22,6 @@ class Command(BaseCommand):
             type=str,
             help='Ruta al archivo CSV con los datos de cruce (CASA)'
         )
-
-    def _normalize_tag(self, val):
-        if not val:
-            return ''
-        val = str(val).strip().upper()
-        val = re.sub(r'\s+', '', val)
-        val = re.sub(r'[^A-Z0-9\-]', '', val)
-        return val
 
     def handle(self, *args, **options):
         csv_file = options['csv_file']
@@ -55,102 +48,112 @@ class Command(BaseCommand):
                 with transaction.atomic():
                     for row_num, row in enumerate(reader, start=2):
                         try:
-                            # Normalizar claves de la fila a minúsculas y limpiar valores
-                            row_lower = {k.strip().lower(): (v.strip() if v else '') for k, v in row.items() if k}
+                            with transaction.atomic():
+                                # Normalizar claves de la fila a minúsculas y limpiar valores
+                                row_lower = {k.strip().lower(): (v.strip() if v else '') for k, v in row.items() if k}
 
-                            # Comprobar si es registro de Unidad
-                            numero_economico = (
-                                row_lower.get('numero_economico') or
-                                row_lower.get('numero') or
-                                row_lower.get('eco') or
-                                ''
-                            )
-                            tag_raw = (
-                                row_lower.get('tag_cruce') or
-                                row_lower.get('tag') or
-                                ''
-                            )
+                                # Comprobar si es registro de Unidad
+                                numero_economico = (
+                                    row_lower.get('numero_economico') or
+                                    row_lower.get('numero') or
+                                    row_lower.get('eco') or
+                                    ''
+                                )
+                                tag_raw = (
+                                    row_lower.get('tag_cruce') or
+                                    row_lower.get('tag') or
+                                    ''
+                                )
 
-                            # Comprobar si es registro de Operador
-                            nombre = (
-                                row_lower.get('nombre') or
-                                row_lower.get('nombre_completo') or
-                                row_lower.get('operador') or
-                                ''
-                            )
-                            gafete_raw = (
-                                row_lower.get('gafete_unico') or
-                                row_lower.get('gaf_cruce') or
-                                row_lower.get('gafete') or
-                                ''
-                            )
+                                # Comprobar si es registro de Operador
+                                nombre = (
+                                    row_lower.get('nombre') or
+                                    row_lower.get('nombre_completo') or
+                                    row_lower.get('operador') or
+                                    ''
+                                )
+                                gafete_raw = (
+                                    row_lower.get('gafete_unico') or
+                                    row_lower.get('gaf_cruce') or
+                                    row_lower.get('gafete') or
+                                    ''
+                                )
 
-                            processed = False
+                                processed = False
 
-                            if numero_economico:
-                                processed = True
-                                unidad = Unidad.objects.filter(numero_economico__iexact=numero_economico).first()
-                                if not unidad:
-                                    unidades_not_found += 1
-                                    self.stdout.write(
-                                        self.style.WARNING(f'Fila {row_num}: Unidad "{numero_economico}" no encontrada.')
-                                    )
-                                else:
-                                    normalized_tag = self._normalize_tag(tag_raw)
-                                    if normalized_tag:
-                                        # Verificar duplicado en otra unidad
-                                        dup = Unidad.objects.filter(tag_cruce=normalized_tag).exclude(pk=unidad.pk).first()
-                                        if dup:
+                                if numero_economico:
+                                    processed = True
+                                    unidad = Unidad.objects.filter(numero_economico__iexact=numero_economico).first()
+                                    if not unidad:
+                                        unidades_not_found += 1
+                                        self.stdout.write(
+                                            self.style.WARNING(f'Fila {row_num}: Unidad "{numero_economico}" no encontrada.')
+                                        )
+                                    else:
+                                        valor = codigo_cruce_valido(tag_raw)
+                                        dup = Unidad.objects.filter(tag_cruce=valor).exclude(pk=unidad.pk).first() if valor else None
+                                        if not valor:
+                                            # Celda vacía: no se borra lo que ya está capturado
+                                            self.stdout.write(
+                                                self.style.WARNING(f'Fila {row_num}: TAG vacío, sin cambios.')
+                                            )
+                                        elif dup:
                                             unidades_duplicate += 1
                                             self.stdout.write(
                                                 self.style.ERROR(
-                                                    f'Fila {row_num}: TAG de cruce "{normalized_tag}" ya está asignado a la unidad {dup.numero_economico}.'
+                                                    f'Fila {row_num}: TAG de cruce "{valor}" ya está asignado a la unidad {dup.numero_economico}.'
                                                 )
                                             )
-                                            continue
+                                        else:
+                                            unidad.tag_cruce = valor
+                                            unidad.save()
+                                            unidades_updated += 1
+                                            self.stdout.write(
+                                                self.style.SUCCESS(f'Fila {row_num}: Unidad {unidad.numero_economico} actualizada con TAG "{valor}".')
+                                            )
 
-                                    unidad.tag_cruce = tag_raw
-                                    unidad.save()
-                                    unidades_updated += 1
-                                    self.stdout.write(
-                                        self.style.SUCCESS(f'Fila {row_num}: Unidad {unidad.numero_economico} actualizada con TAG "{unidad.tag_cruce}".')
-                                    )
-
-                            if nombre:
-                                processed = True
-                                operador = Operador.objects.filter(nombre__iexact=nombre).first()
-                                if not operador:
-                                    operadores_not_found += 1
-                                    self.stdout.write(
-                                        self.style.WARNING(f'Fila {row_num}: Operador "{nombre}" no encontrado.')
-                                    )
-                                else:
-                                    normalized_gafete = self._normalize_tag(gafete_raw)
-                                    if normalized_gafete:
-                                        # Verificar duplicado en otro operador
-                                        dup = Operador.objects.filter(gafete_unico=normalized_gafete).exclude(pk=operador.pk).first()
-                                        if dup:
+                                if nombre:
+                                    processed = True
+                                    operador = Operador.objects.filter(nombre__iexact=nombre).first()
+                                    if not operador:
+                                        operadores_not_found += 1
+                                        self.stdout.write(
+                                            self.style.WARNING(f'Fila {row_num}: Operador "{nombre}" no encontrado.')
+                                        )
+                                    else:
+                                        valor = codigo_cruce_valido(gafete_raw)
+                                        dup = Operador.objects.filter(gafete_unico=valor).exclude(pk=operador.pk).first() if valor else None
+                                        if not valor:
+                                            # Celda vacía: no se borra lo que ya está capturado
+                                            self.stdout.write(
+                                                self.style.WARNING(f'Fila {row_num}: Gafete vacío, sin cambios.')
+                                            )
+                                        elif dup:
                                             operadores_duplicate += 1
                                             self.stdout.write(
                                                 self.style.ERROR(
-                                                    f'Fila {row_num}: Gafete único "{normalized_gafete}" ya está asignado al operador {dup.nombre}.'
+                                                    f'Fila {row_num}: Gafete único "{valor}" ya está asignado al operador {dup.nombre}.'
                                                 )
                                             )
-                                            continue
+                                        else:
+                                            operador.gafete_unico = valor
+                                            operador.save()
+                                            operadores_updated += 1
+                                            self.stdout.write(
+                                                self.style.SUCCESS(f'Fila {row_num}: Operador {operador.nombre} actualizado con gafete "{valor}".')
+                                            )
 
-                                    operador.gafete_unico = gafete_raw
-                                    operador.save()
-                                    operadores_updated += 1
+                                if not processed:
+                                    errors_count += 1
                                     self.stdout.write(
-                                        self.style.SUCCESS(f'Fila {row_num}: Operador {operador.nombre} actualizado con gafete "{operador.gafete_unico}".')
+                                        self.style.WARNING(f'Fila {row_num}: Fila sin datos válidos de unidad o operador.')
                                     )
 
-                            if not processed:
-                                errors_count += 1
-                                self.stdout.write(
-                                    self.style.WARNING(f'Fila {row_num}: Fila sin datos válidos de unidad o operador.')
-                                )
-
+                        except ValidationError as e:
+                            errors_count += 1
+                            self.stdout.write(
+                                self.style.ERROR(f'Fila {row_num}: Valor inválido - {"; ".join(e.messages)}')
+                            )
                         except Exception as e:
                             errors_count += 1
                             self.stdout.write(

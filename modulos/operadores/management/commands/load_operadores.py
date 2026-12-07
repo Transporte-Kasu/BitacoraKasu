@@ -9,6 +9,7 @@ Uso:
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from modulos.operadores.models import Operador
+from modulos.unidades.fields import codigo_cruce_valido
 import csv
 import os
 
@@ -66,67 +67,72 @@ class Command(BaseCommand):
                 with transaction.atomic():
                     for row_num, row in enumerate(csv_reader, start=2):
                         try:
-                            # Limpiar y preparar datos
-                            nombre = row.get('nombre', '').strip()
+                            with transaction.atomic():
+                                # Limpiar y preparar datos
+                                nombre = row.get('nombre', '').strip()
 
-                            # Saltar filas vacías
-                            if not nombre:
-                                skipped_count += 1
-                                continue
+                                # Saltar filas vacías
+                                if not nombre:
+                                    skipped_count += 1
+                                    continue
 
-                            # Mapear tipo
-                            tipo_raw = row.get('tipo', '').strip().upper()
-                            tipo_map = {
-                                'LOCAL': 'LOCAL',
-                                'FORANEO': 'FORANEO',
-                                'FORÁNEO': 'FORANEO',
-                            }
-                            tipo = tipo_map.get(tipo_raw, 'LOCAL')
+                                # Mapear tipo
+                                tipo_raw = row.get('tipo', '').strip().upper()
+                                tipo_map = {
+                                    'LOCAL': 'LOCAL',
+                                    'FORANEO': 'FORANEO',
+                                    'FORÁNEO': 'FORANEO',
+                                }
+                                tipo = tipo_map.get(tipo_raw, 'LOCAL')
 
-                            # Preparar datos del operador
-                            operador_data = {
-                                'nombre': nombre,
-                                'tipo': tipo,
-                                'licencia': row.get('licencia', '').strip() or '',
-                                'telefono': row.get('telefono', '').strip() or '',
-                                'email': row.get('email', '').strip() or None,
-                                'activo': row.get('activo', 'TRUE').strip().upper() == 'TRUE',
-                                'gafete_unico': row.get('gafete_unico', row.get('GAF_CRUCE', '')).strip() or '',
-                            }
+                                # Preparar datos del operador
+                                operador_data = {
+                                    'nombre': nombre,
+                                    'tipo': tipo,
+                                    'licencia': row.get('licencia', '').strip() or '',
+                                    'telefono': row.get('telefono', '').strip() or '',
+                                    'email': row.get('email', '').strip() or None,
+                                    'activo': row.get('activo', 'TRUE').strip().upper() == 'TRUE',
+                                }
+                                # Solo se toca el gafete si la fila trae valor; así un CSV
+                                # sin la columna no borra los gafetes ya capturados.
+                                gafete = codigo_cruce_valido(row.get('gafete_unico') or row.get('GAF_CRUCE') or '')
+                                if gafete:
+                                    operador_data['gafete_unico'] = gafete
 
-                            # Verificar si el operador ya existe
-                            operador_exists = Operador.objects.filter(
-                                nombre__iexact=nombre
-                            ).first()
+                                # Verificar si el operador ya existe
+                                operador_exists = Operador.objects.filter(
+                                    nombre__iexact=nombre
+                                ).first()
 
-                            if operador_exists:
-                                if update_mode:
-                                    # Actualizar operador existente
-                                    for key, value in operador_data.items():
-                                        setattr(operador_exists, key, value)
-                                    operador_exists.save()
-                                    updated_count += 1
+                                if operador_exists:
+                                    if update_mode:
+                                        # Actualizar operador existente
+                                        for key, value in operador_data.items():
+                                            setattr(operador_exists, key, value)
+                                        operador_exists.save()
+                                        updated_count += 1
+                                        self.stdout.write(
+                                            self.style.SUCCESS(
+                                                f'Fila {row_num}: Actualizado - {nombre}'
+                                            )
+                                        )
+                                    else:
+                                        skipped_count += 1
+                                        self.stdout.write(
+                                            self.style.WARNING(
+                                                f'Fila {row_num}: Ya existe - {nombre}'
+                                            )
+                                        )
+                                else:
+                                    # Crear nuevo operador
+                                    Operador.objects.create(**operador_data)
+                                    created_count += 1
                                     self.stdout.write(
                                         self.style.SUCCESS(
-                                            f'Fila {row_num}: Actualizado - {nombre}'
+                                            f'Fila {row_num}: Creado - {nombre}'
                                         )
                                     )
-                                else:
-                                    skipped_count += 1
-                                    self.stdout.write(
-                                        self.style.WARNING(
-                                            f'Fila {row_num}: Ya existe - {nombre}'
-                                        )
-                                    )
-                            else:
-                                # Crear nuevo operador
-                                Operador.objects.create(**operador_data)
-                                created_count += 1
-                                self.stdout.write(
-                                    self.style.SUCCESS(
-                                        f'Fila {row_num}: Creado - {nombre}'
-                                    )
-                                )
 
                         except Exception as e:
                             error_count += 1

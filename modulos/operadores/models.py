@@ -1,7 +1,8 @@
-import re
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.core.validators import MinValueValidator
 from django.utils import timezone
+from modulos.unidades.fields import CodigoCruceField
 
 
 class Operador(models.Model):
@@ -54,7 +55,7 @@ class Operador(models.Model):
     )
     
     # Identificación de cruce
-    gafete_unico = models.CharField(
+    gafete_unico = CodigoCruceField(
         max_length=24,
         blank=True,
         default='',
@@ -104,15 +105,12 @@ class Operador(models.Model):
     def __str__(self):
         return f"{self.nombre} ({self.get_tipo_display()})"
 
-    def save(self, *args, **kwargs):
+    def clean(self):
+        super().clean()
         if self.gafete_unico:
-            val = self.gafete_unico.strip().upper()
-            val = re.sub(r'\s+', '', val)
-            val = re.sub(r'[^A-Z0-9\-]', '', val)
-            self.gafete_unico = val
-        else:
-            self.gafete_unico = ''
-        super().save(*args, **kwargs)
+            otro = Operador.objects.filter(gafete_unico=self.gafete_unico).exclude(pk=self.pk).first()
+            if otro:
+                raise ValidationError({'gafete_unico': f'Este gafete ya está asignado a {otro.nombre}'})
     
     def horas_trabajadas_periodo(self, fecha_inicio, fecha_fin):
         """Calcula horas trabajadas en un período"""

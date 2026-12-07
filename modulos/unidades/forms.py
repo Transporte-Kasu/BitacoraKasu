@@ -1,4 +1,3 @@
-import re
 from django import forms
 from .models import Unidad
 from modulos.almacen.models import AsignacionDirectaAlmacen, ProductoAlmacen
@@ -95,26 +94,6 @@ class UnidadForm(forms.ModelForm):
         if placa:
             placa = placa.upper()
         return placa
-
-    def clean_tag_cruce(self):
-        """Validación y normalización para tag_cruce"""
-        tag = self.cleaned_data.get('tag_cruce')
-        if not tag:
-            return ''
-        val = tag.strip().upper()
-        val = re.sub(r'\s+', '', val)
-        if not val:
-            return ''
-        if not re.match(r'^[A-Z0-9\-]+$', val):
-            raise forms.ValidationError('El TAG de cruce solo puede contener letras, números y guiones.')
-
-        qs = Unidad.objects.filter(tag_cruce=val)
-        if self.instance.pk:
-            qs = qs.exclude(pk=self.instance.pk)
-        if qs.exists():
-            unidad_existente = qs.first()
-            raise forms.ValidationError(f"Este TAG ya está asignado a la unidad {unidad_existente.numero_economico}")
-        return val
 
     def clean_año(self):
         """Validación del año"""
