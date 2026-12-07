@@ -17,6 +17,7 @@ from modulos.taller.models import OrdenTrabajo, PiezaRequerida
 
 from .services import calcular_reporte_utilidad
 from .models import Unidad
+from .forms import UnidadForm
 
 
 class UnidadTagCruceTests(TestCase):
@@ -73,6 +74,120 @@ class UnidadTagCruceTests(TestCase):
             tag_cruce=''
         )
         self.assertEqual(u2.tag_cruce, '')
+
+
+class UnidadFormTests(TestCase):
+    """Tests for UnidadForm validation of tag_cruce field"""
+
+    def test_clean_tag_cruce_normalization(self):
+        """Test that tag_cruce is normalized (strip, upper, remove spaces)"""
+        form = UnidadForm(data={
+            'numero_economico': 'ECO-001',
+            'placa': 'ABC-123',
+            'tipo': 'LOCAL',
+            'año': 2020,
+            'capacidad_combustible': '200.00',
+            'rendimiento_esperado': '3.00',
+            'kilometraje_actual': 1000,
+            'activa': True,
+            'tag_cruce': '  tag-123  abc  ',
+        })
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['tag_cruce'], 'TAG-123ABC')
+
+    def test_clean_tag_cruce_invalid_chars(self):
+        """Test that invalid characters raise ValidationError"""
+        form = UnidadForm(data={
+            'numero_economico': 'ECO-001',
+            'placa': 'ABC-123',
+            'tipo': 'LOCAL',
+            'año': 2020,
+            'capacidad_combustible': '200.00',
+            'rendimiento_esperado': '3.00',
+            'kilometraje_actual': 1000,
+            'activa': True,
+            'tag_cruce': 'TAG@123$',
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('tag_cruce', form.errors)
+        self.assertIn('letras, números y guiones', str(form.errors['tag_cruce']))
+
+    def test_clean_tag_cruce_max_length(self):
+        """Test that max length (24) is enforced"""
+        form = UnidadForm(data={
+            'numero_economico': 'ECO-001',
+            'placa': 'ABC-123',
+            'tipo': 'LOCAL',
+            'año': 2020,
+            'capacidad_combustible': '200.00',
+            'rendimiento_esperado': '3.00',
+            'kilometraje_actual': 1000,
+            'activa': True,
+            'tag_cruce': 'A' * 25,
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('tag_cruce', form.errors)
+
+    def test_clean_tag_cruce_duplicate_raises_friendly_error(self):
+        """Test that duplicate tag_cruce raises a friendly error message with numero_economico"""
+        Unidad.objects.create(
+            numero_economico='ECO-001',
+            placa='ABC-123',
+            tipo='LOCAL',
+            año=2020,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00'),
+            kilometraje_actual=1000,
+            tag_cruce='TAG-001'
+        )
+        form = UnidadForm(data={
+            'numero_economico': 'ECO-002',
+            'placa': 'XYZ-999',
+            'tipo': 'LOCAL',
+            'año': 2021,
+            'capacidad_combustible': '200.00',
+            'rendimiento_esperado': '3.00',
+            'kilometraje_actual': 1000,
+            'activa': True,
+            'tag_cruce': 'TAG-001'
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('tag_cruce', form.errors)
+        error_msg = str(form.errors['tag_cruce'])
+        self.assertIn('ya está asignado', error_msg)
+        self.assertIn('ECO-001', error_msg)
+
+    def test_clean_tag_cruce_empty_allows_multiple(self):
+        """Test that empty tag_cruce allows multiple unidades"""
+        Unidad.objects.create(
+            numero_economico='ECO-001',
+            placa='ABC-123',
+            tipo='LOCAL',
+            año=2020,
+            capacidad_combustible=Decimal('200.00'),
+            rendimiento_esperado=Decimal('3.00'),
+            kilometraje_actual=1000,
+            tag_cruce=''
+        )
+        form = UnidadForm(data={
+            'numero_economico': 'ECO-002',
+            'placa': 'XYZ-999',
+            'tipo': 'LOCAL',
+            'año': 2021,
+            'capacidad_combustible': '200.00',
+            'rendimiento_esperado': '3.00',
+            'kilometraje_actual': 1000,
+            'activa': True,
+            'tag_cruce': ''
+        })
+        self.assertTrue(form.is_valid())
+
+    def test_clean_tag_cruce_widget_placeholder(self):
+        """Test that widget has the expected placeholder and max_length"""
+        form = UnidadForm()
+        widget = form.fields['tag_cruce'].widget
+        self.assertEqual(widget.attrs.get('maxlength'), '24')
+        self.assertIn('TAG de cruce', widget.attrs.get('placeholder', ''))
 
 
 def _aware(y, m, d, h=8):
