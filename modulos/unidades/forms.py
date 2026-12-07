@@ -1,3 +1,4 @@
+import re
 from django import forms
 from .models import Unidad
 from modulos.almacen.models import AsignacionDirectaAlmacen, ProductoAlmacen
@@ -6,14 +7,14 @@ from datetime import date
 
 class UnidadForm(forms.ModelForm):
     """Formulario para crear y editar unidades"""
-    
+
     class Meta:
         model = Unidad
         fields = [
             'numero_economico', 'placa', 'tipo', 'marca', 'modelo', 'año',
             'capacidad_combustible', 'rendimiento_esperado', 'kilometraje_actual',
             'activa', 'fecha_baja', 'ultimo_mantenimiento', 'proximo_mantenimiento',
-            'notas'
+            'tag_cruce', 'notas'
         ]
         widgets = {
             'numero_economico': forms.TextInput(attrs={
@@ -69,6 +70,11 @@ class UnidadForm(forms.ModelForm):
                 'class': 'form-control',
                 'type': 'date'
             }),
+            'tag_cruce': forms.TextInput(attrs={
+                'class': 'form-control',
+                'maxlength': '24',
+                'placeholder': 'TAG de cruce de CASA'
+            }),
             'notas': forms.Textarea(attrs={
                 'class': 'form-control',
                 'rows': 4,
@@ -89,7 +95,27 @@ class UnidadForm(forms.ModelForm):
         if placa:
             placa = placa.upper()
         return placa
-    
+
+    def clean_tag_cruce(self):
+        """Validación y normalización para tag_cruce"""
+        tag = self.cleaned_data.get('tag_cruce')
+        if not tag:
+            return ''
+        val = tag.strip().upper()
+        val = re.sub(r'\s+', '', val)
+        if not val:
+            return ''
+        if not re.match(r'^[A-Z0-9\-]+$', val):
+            raise forms.ValidationError('El TAG de cruce solo puede contener letras, números y guiones.')
+
+        qs = Unidad.objects.filter(tag_cruce=val)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            unidad_existente = qs.first()
+            raise forms.ValidationError(f"Este TAG ya está asignado a la unidad {unidad_existente.numero_economico}")
+        return val
+
     def clean_año(self):
         """Validación del año"""
         año = self.cleaned_data.get('año')

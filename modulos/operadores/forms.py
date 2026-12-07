@@ -1,15 +1,17 @@
+import re
 from django import forms
 from .models import Operador
 
 
 class OperadorForm(forms.ModelForm):
     """Formulario para crear y editar operadores"""
-    
+
     class Meta:
         model = Operador
         fields = [
             'nombre', 'tipo', 'unidad_asignada', 'licencia',
-            'telefono', 'email', 'activo', 'fecha_baja', 'notas'
+            'telefono', 'email', 'activo', 'fecha_baja', 'notas',
+            'gafete_unico'
         ]
         widgets = {
             'nombre': forms.TextInput(attrs={
@@ -46,8 +48,33 @@ class OperadorForm(forms.ModelForm):
                 'rows': 4,
                 'placeholder': 'Notas adicionales sobre el operador'
             }),
+            'gafete_unico': forms.TextInput(attrs={
+                'class': 'form-control',
+                'maxlength': '24',
+                'placeholder': 'GAF_CRUCE de CASA'
+            }),
         }
     
+    def clean_gafete_unico(self):
+        """Validación y normalización para gafete_unico"""
+        gafete = self.cleaned_data.get('gafete_unico')
+        if not gafete:
+            return ''
+        val = gafete.strip().upper()
+        val = re.sub(r'\s+', '', val)
+        if not val:
+            return ''
+        if not re.match(r'^[A-Z0-9\-]+$', val):
+            raise forms.ValidationError('El gafete único solo puede contener letras, números y guiones.')
+
+        qs = Operador.objects.filter(gafete_unico=val)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            operador_existente = qs.first()
+            raise forms.ValidationError(f"Este gafete ya está asignado a {operador_existente.nombre}")
+        return val
+
     def clean_telefono(self):
         """Validación personalizada para teléfono"""
         telefono = self.cleaned_data.get('telefono')
